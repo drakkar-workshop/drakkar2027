@@ -68,6 +68,15 @@
     flex-basis: 100%; font-size: .77rem; color: #b45309; padding-left: 2.6em; margin-top: -2px;
   }
   .empty { color: #94a3b8; font-style: italic; font-size: .9rem; }
+  .debug {
+    margin-top: 42px; border-top: 1px dashed #cbd5e1; padding-top: 10px;
+    font-size: .75rem; color: #64748b;
+  }
+  .debug summary { cursor: pointer; user-select: none; }
+  .debug pre {
+    background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px;
+    overflow: auto; font-size: .68rem; max-height: 300px; margin: 10px 0 0;
+  }
   #unassigned .session { border-style: dashed; }
   #error {
     display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
@@ -123,19 +132,56 @@
     duplicate: ["b-yellow", "duplicate"]
   };
 
+  var nrm = function (s) {
+    return String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+  };
   function pick(row, key) {
     if (row == null) return null;
     if (key in row) return row[key];
     if (row.fields && key in row.fields) return row.fields[key];
+    // normalized fallback: case/underscore-insensitive key match
+    var want = nrm(key);
+    var candidates = [];
+    if (typeof row === "object") {
+      Object.keys(row).forEach(function (k) {
+        if (k !== "fields" && k !== "id") candidates.push([k, row[k]]);
+      });
+      if (row.fields) {
+        Object.keys(row.fields).forEach(function (k) { candidates.push([k, row.fields[k]]); });
+      }
+    }
+    for (var i = 0; i < candidates.length; i++) {
+      if (nrm(candidates[i][0]) === want) return candidates[i][1];
+    }
     return null;
   }
-  function refOf(v) {
+  function refOf(v, depth) {
+    depth = depth || 0;
+    if (depth > 6) return 0;
     if (v == null || v === "" || v === 0) return 0;
-    if (typeof v === "number") return Math.floor(v);
-    if (Array.isArray(v)) return refOf(v[0]);
-    if (typeof v === "object") return refOf(v.id != null ? v.id : 0);
-    var m = String(v).match(/\d+/);
-    return m ? Math.floor(Number(m[0])) : 0;
+    if (typeof v === "number") return v > 0 ? Math.floor(v) : 0;
+    if (typeof v === "string") {
+      var m = v.match(/\d+/);
+      return m ? Math.floor(Number(m[0])) : 0;
+    }
+    if (Array.isArray(v)) {
+      // reference cells can arrive encoded, e.g. ["r", 2, "2"] or [2, "2"]:
+      // take the first positive number, else unwrap elements recursively
+      for (var i = 0; i < v.length; i++) {
+        if (typeof v[i] === "number" && v[i] > 0) return Math.floor(v[i]);
+      }
+      for (var j = 0; j < v.length; j++) {
+        var r = refOf(v[j], depth + 1);
+        if (r > 0) return r;
+      }
+      return 0;
+    }
+    if (typeof v === "object") {
+      if (v.id != null) return refOf(v.id, depth + 1);
+      if (v.rowId != null) return refOf(v.rowId, depth + 1);
+      return 0;
+    }
+    return 0;
   }
   function numOr(v, fallback) {
     if (v == null || v === "") return fallback;
@@ -163,6 +209,7 @@
   }
 
   var records = null;
+  var rawRecords = null;
   var timer = null;
   function scheduleRender() {
     if (timer) clearTimeout(timer);
@@ -277,12 +324,30 @@
       un.appendChild(el("p", "empty", "All abstracts are placed in a session."));
     }
     app.appendChild(un);
+
+    // debug footer: shows what the Grist host actually delivers
+    var dbg = el("details", "debug");
+    dbg.appendChild(el("summary", null, "Show raw data (debug)"));
+    var pre = el("pre");
+    if (rawRecords && rawRecords.length) {
+      var first = rawRecords[0];
+      var keys = (first && typeof first === "object") ? Object.keys(first).join(", ") : "?";
+      if (first && first.fields) keys += "\n  fields: " + Object.keys(first.fields).join(", ");
+      pre.textContent = "first record keys: " + keys +
+        "\n\nfirst 3 records as received:\n" +
+        JSON.stringify(rawRecords.slice(0, 3), null, 2);
+    } else {
+      pre.textContent = "no records received yet";
+    }
+    dbg.appendChild(pre);
+    app.appendChild(dbg);
   }
 
   grist.ready({ requiredAccess: "read table" });
   grist.onRecords(function (recs) {
     try {
-      records = (recs || []).map(toModel);
+      rawRecords = recs || [];
+      records = rawRecords.map(toModel);
       scheduleRender();
     } catch (e) {
       showError(e && e.message ? e.message : String(e));
