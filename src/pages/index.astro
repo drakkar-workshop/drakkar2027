@@ -20,7 +20,6 @@ const initials = (name: string) =>
     .toUpperCase();
 
 const registerHref = SITE.links.registration || "#";
-const abstractHref = SITE.links.abstractSubmission || "#";
 ---
 
 <Base title={SITE.title}>
@@ -28,7 +27,7 @@ const abstractHref = SITE.links.abstractSubmission || "#";
 
   <div class="pt-8">
     <NoteBanner
-      text={`Abstract submission is open and closes on ${SITE.abstractDeadline}. Contributions (posters or short talks) based on any ocean or sea-ice modelling framework are welcome.`}
+      text={`Abstract submission is now closed (deadline ${SITE.abstractDeadline}). Registration is open on the Azur-Colloque website.`}
     />
   </div>
 
@@ -221,22 +220,21 @@ const abstractHref = SITE.links.abstractSubmission || "#";
         Present your work, discuss with the DRAKKAR community and the wider ocean-modelling world, and shape the future of ocean modelling.
       </p>
       <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
-        <a
-          href={abstractHref}
-          class="rounded-full bg-amber-400 px-6 py-3 text-sm font-bold text-ocean-950 shadow-lg shadow-amber-400/30 transition hover:bg-amber-300"
+        <span
+          class="cursor-not-allowed rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-ocean-200/70"
+          aria-label="Abstract submission is closed"
         >
-          Submit an abstract
-        </a>
+          Abstract submission closed
+        </span>
         <a
           href={registerHref}
-          class="rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+          class="rounded-full bg-amber-400 px-6 py-3 text-sm font-bold text-ocean-950 shadow-lg shadow-amber-400/30 transition hover:bg-amber-300"
         >
-          Register
+          Register now
         </a>
       </div>
       <p class="mt-3 text-xs text-ocean-300">
-        Abstract submission is open and closes on {SITE.abstractDeadline}. Registration will open on the
-        Azur-Colloque website.
+        Abstract submission is closed. Registration is open on the Azur-Colloque website.
       </p>
     </div>
   </section>

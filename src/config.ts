@@ -14,8 +14,8 @@ export const SITE = {
   },
   contactEmail: "contact-drakkar-workshop@groupes.renater.fr",
   links: {
-    registration: "",
-    abstractSubmission: "https://framaforms.org/submit-your-abstract-1794762748",
+    registration: "https://dr11.azur-colloque.fr/inscription/en/369/inscription",
+    abstractSubmission: "",
     livestream: "https://videos.univ-grenoble-alpes.fr/live/events/",
     material: "",
     youtube: "https://www.youtube.com/@drakkar-workshop9474",

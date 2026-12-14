@@ -23,7 +23,7 @@ Then open http://localhost:4321/drakkar2027
 | Poster list (one file per poster; abstract as the body) | `src/content/posters/*.md` |
 | Practical information | `src/pages/practical.astro` |
 
-Registration and abstract-submission links are set in `src/config.ts` (`SITE.links.registration` and `SITE.links.abstractSubmission`); while they are empty, the buttons show a "coming soon" state.
+Registration and abstract-submission links are set in `src/config.ts` (`SITE.links.registration` and `SITE.links.abstractSubmission`). Abstract submission is now closed (`abstractSubmission` is empty); registration is open via Azur-Colloque.
 
 Poster PDFs: set an optional `pdf` field in a poster's frontmatter (filename only) and place the corresponding file in `public/posters/` to show a download button on the poster page.
 
