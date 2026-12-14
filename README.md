@@ -27,6 +27,8 @@ Registration and abstract-submission links are set in `src/config.ts` (`SITE.lin
 
 Poster PDFs: set an optional `pdf` field in a poster's frontmatter (filename only) and place the corresponding file in `public/posters/` to show a download button on the poster page.
 
+`public/programme-widget.html` is not part of the public site: it is a Grist custom widget that renders the `Abstracts` table of the `programme-2027` Grist doc as a live review page (used from Grist via "Add widget to page" → Custom URL). It reads the table through the Grist plugin API and contains no data itself; the session-to-day map (sessions 1-3 Monday, 4-6 Tuesday, 7-8 Wednesday) is hardcoded in the file.
+
 ## Deploy to GitHub Pages
 
 1. In the GitHub repository, go to **Settings -> Pages** and set **Source** to *GitHub Actions*.

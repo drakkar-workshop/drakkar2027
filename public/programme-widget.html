@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 DRAKKAR workshop — programme draft</title>
+<!--
+  Grist custom widget: renders the Abstracts table of the "programme-2027" doc
+  (grist.numerique.gouv.fr) as a review page for the workshop programme.
+  Reads the table live via the Grist plugin API; contains no data itself.
+  Session->day mapping is fixed (sessions 1-3 Mon, 4-6 Tue, 7-8 Wed).
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #f3f7f9;
+    color: #1e293b;
+    line-height: 1.45;
+  }
+  header {
+    background: linear-gradient(135deg, #0b3a53 0%, #1178a0 100%);
+    color: #fff;
+    padding: 26px 30px;
+  }
+  header h1 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.01em; }
+  header p { margin: 7px 0 0; font-size: .82rem; color: #cfe8f5; max-width: 70em; }
+  header p strong { color: #fff; }
+  main { max-width: 1150px; margin: 0 auto; padding: 22px 22px 70px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
+  .chip {
+    font-size: .75rem; font-weight: 700; padding: 4px 12px; border-radius: 999px;
+    background: #fff; border: 1px solid #dbe4ea; color: #334155;
+  }
+  .chip b { font-weight: 800; }
+  h2.day {
+    margin: 30px 0 12px; font-size: 1.02rem; color: #0b3a53;
+    text-transform: uppercase; letter-spacing: .09em;
+    border-bottom: 2px solid #1178a0; padding-bottom: 5px;
+  }
+  .session {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 13px 18px; margin-bottom: 13px;
+    box-shadow: 0 1px 2px rgba(15,23,42,.05);
+  }
+  .session h3 { margin: 0 0 8px; font-size: .93rem; color: #1178a0; }
+  .session h3 .count { color: #94a3b8; font-weight: 500; font-size: .78rem; margin-left: 8px; }
+  ol.talks { list-style: none; margin: 0; padding: 0; }
+  ol.talks li {
+    padding: 7px 0; border-top: 1px solid #f1f5f9;
+    display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: baseline;
+  }
+  ol.talks li:first-child { border-top: none; }
+  .num { min-width: 1.6em; color: #94a3b8; font-variant-numeric: tabular-nums; font-size: .8rem; }
+  .title { font-weight: 600; color: #0f172a; }
+  .meta { color: #475569; font-size: .85rem; }
+  .badges { display: flex; gap: 5px; align-items: baseline; }
+  .badge {
+    font-size: .66rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .b-green  { background: #d5e8d4; color: #1e4620; }
+  .b-yellow { background: #fff2cc; color: #7f6000; }
+  .b-red    { background: #f8cecc; color: #990000; }
+  .b-remote { background: #e0f2fe; color: #075985; }
+  .b-other  { background: #e2e8f0; color: #334155; }
+  .constraints {
+    flex-basis: 100%; font-size: .77rem; color: #b45309; padding-left: 2.6em; margin-top: -2px;
+  }
+  .empty { color: #94a3b8; font-style: italic; font-size: .9rem; }
+  #unassigned .session { border-style: dashed; }
+  #error {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    background: #7f1d1d; color: #fecaca; padding: 10px 16px; font-size: .8rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
+  }
+  #error.show { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>2027 DRAKKAR Ocean Modelling Workshop &mdash; programme draft</h1>
+  <p>Rendered live from the <strong>Abstracts</strong> table of this Grist document. Change
+     <strong>Session</strong>, <strong>Order</strong> or <strong>Status</strong> in the table and this
+     page updates automatically.</p>
+</header>
+<main id="app"><p class="empty">Loading data from the Abstracts table&hellip;</p></main>
+<div id="error"></div>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  function showError(msg) {
+    var e = document.getElementById("error");
+    e.textContent = "Widget error: " + msg;
+    e.classList.add("show");
+  }
+  window.addEventListener("error", function (ev) { showError(ev.message || "unknown error"); });
+  window.addEventListener("unhandledrejection", function (ev) {
+    showError(String((ev.reason && ev.reason.message) || ev.reason || "unknown error"));
+  });
+
+  if (!window.grist) {
+    showError("This page is a Grist custom widget. Open it from the \u201cprogramme-2027\u201d Grist document (Add widget to page, Custom URL).");
+    return;
+  }
+
+  // Sessions 1-3 Monday, 4-6 Tuesday, 7-8 Wednesday (fixed workshop structure)
+  var DAY_OF_SESSION = {1: "Monday", 2: "Monday", 3: "Monday", 4: "Tuesday", 5: "Tuesday", 6: "Tuesday", 7: "Wednesday", 8: "Wednesday"};
+  var DAY_LABEL = {Monday: "Monday, 1 February", Tuesday: "Tuesday, 2 February", Wednesday: "Wednesday, 3 February"};
+
+  function statusKind(status) {
+    var s = String(status || "");
+    if (s.indexOf("NEW") === 0) return "new";
+    if (s.indexOf("Duplicate") === 0) return "duplicate";
+    if (s.indexOf("In Thierry") === 0) return "placed";
+    return "other";
+  }
+  var BADGE = {
+    placed: ["b-green", "in draft"],
+    new: ["b-red", "NEW"],
+    duplicate: ["b-yellow", "duplicate"]
+  };
+
+  function pick(row, key) {
+    if (row == null) return null;
+    if (key in row) return row[key];
+    if (row.fields && key in row.fields) return row.fields[key];
+    return null;
+  }
+  function refOf(v) {
+    if (v == null || v === "" || v === 0) return 0;
+    if (typeof v === "number") return Math.floor(v);
+    if (Array.isArray(v)) return refOf(v[0]);
+    if (typeof v === "object") return refOf(v.id != null ? v.id : 0);
+    var m = String(v).match(/\d+/);
+    return m ? Math.floor(Number(m[0])) : 0;
+  }
+  function numOr(v, fallback) {
+    if (v == null || v === "") return fallback;
+    var n = Number(v);
+    return isNaN(n) ? fallback : n;
+  }
+  function toModel(r) {
+    return {
+      seq: numOr(pick(r, "Seq"), 0),
+      title: String(pick(r, "Title") || "(untitled)"),
+      presenter: String(pick(r, "Presenter") || ""),
+      institution: String(pick(r, "Institution") || ""),
+      type: String(pick(r, "Type") || ""),
+      status: String(pick(r, "Status") || ""),
+      session: refOf(pick(r, "Session")),
+      order: numOr(pick(r, "Order"), null),
+      constraints: String(pick(r, "Constraints") || "")
+    };
+  }
+  function byOrder(a, b) {
+    var oa = a.order == null ? Infinity : a.order;
+    var ob = b.order == null ? Infinity : b.order;
+    if (oa !== ob) return oa - ob;
+    return a.seq - b.seq;
+  }
+
+  var records = null;
+  var timer = null;
+  function scheduleRender() {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(render, 50);
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function badge(kind, label) {
+    var b = BADGE[kind];
+    return b ? el("span", "badge " + b[0], b[1]) : el("span", "badge b-other", label || "?");
+  }
+  function talkItem(t) {
+    var li = el("li");
+    li.appendChild(el("span", "num", t.order == null ? "" : String(t.order)));
+    li.appendChild(el("span", "title", t.title));
+    var who = t.presenter + (t.institution ? " \u00b7 " + t.institution : "");
+    li.appendChild(el("span", "meta", who ? "\u2014 " + who : ""));
+    var badges = el("span", "badges");
+    badges.appendChild(badge(statusKind(t.status), t.status));
+    if (t.type.toLowerCase().indexOf("remote") >= 0) {
+      badges.appendChild(el("span", "badge b-remote", "remote"));
+    }
+    li.appendChild(badges);
+    if (t.constraints) {
+      li.appendChild(el("div", "constraints", "\u26a0 " + t.constraints));
+    }
+    return li;
+  }
+  function sessionCard(number, talks) {
+    var card = el("div", "session");
+    var h3 = el("h3", null, "Session " + number);
+    h3.appendChild(el("span", "count", talks.length + " talks"));
+    card.appendChild(h3);
+    var ol = el("ol", "talks");
+    talks.slice().sort(byOrder).forEach(function (t) { ol.appendChild(talkItem(t)); });
+    card.appendChild(ol);
+    return card;
+  }
+
+  function render() {
+    if (!records) return;
+    var app = document.getElementById("app");
+    app.textContent = "";
+
+    var placed = records.filter(function (t) { return t.session > 0; });
+    var unplaced = records.filter(function (t) { return t.session <= 0; });
+    var nNew = records.filter(function (t) { return statusKind(t.status) === "new"; }).length;
+    var nDup = records.filter(function (t) { return statusKind(t.status) === "duplicate"; }).length;
+
+    var chips = el("div", "chips");
+    [["Total abstracts", records.length], ["Placed in sessions", placed.length], ["NEW (not in Thierry's draft)", nNew], ["Duplicates", nDup]]
+      .forEach(function (p) {
+        var c = el("span", "chip");
+        var b = el("b", null, String(p[1]));
+        c.appendChild(b);
+        c.appendChild(document.createTextNode(" " + p[0]));
+        chips.appendChild(c);
+      });
+    app.appendChild(chips);
+
+    ["Monday", "Tuesday", "Wednesday"].forEach(function (day) {
+      var dayDiv = el("div");
+      dayDiv.appendChild(el("h2", "day", DAY_LABEL[day] || day));
+      var any = false;
+      for (var n = 1; n <= 8; n++) {
+        if (DAY_OF_SESSION[n] !== day) continue;
+        var talks = placed.filter(function (t) { return t.session === n; });
+        if (talks.length) { dayDiv.appendChild(sessionCard(n, talks)); any = true; }
+      }
+      if (!any) dayDiv.appendChild(el("p", "empty", "No talks assigned to this day yet."));
+      app.appendChild(dayDiv);
+    });
+
+    var un = el("div");
+    un.id = "unassigned";
+    un.appendChild(el("h2", "day", "Not placed in a session"));
+    var unNew = unplaced.filter(function (t) { return statusKind(t.status) === "new"; }).sort(byOrder);
+    var unDup = unplaced.filter(function (t) { return statusKind(t.status) === "duplicate"; }).sort(byOrder);
+    var unRest = unplaced.filter(function (t) {
+      return statusKind(t.status) !== "new" && statusKind(t.status) !== "duplicate";
+    }).sort(byOrder);
+    if (unNew.length) {
+      var c1 = el("div", "session");
+      c1.appendChild(el("h3", null, "NEW abstracts \u2014 submitted after Thierry's draft"));
+      var o1 = el("ol", "talks");
+      unNew.forEach(function (t) { o1.appendChild(talkItem(t)); });
+      c1.appendChild(o1);
+      un.appendChild(c1);
+    }
+    if (unDup.length) {
+      var c2 = el("div", "session");
+      c2.appendChild(el("h3", null, "Duplicate submissions (same abstract submitted twice)"));
+      var o2 = el("ol", "talks");
+      unDup.forEach(function (t) { o2.appendChild(talkItem(t)); });
+      c2.appendChild(o2);
+      un.appendChild(c2);
+    }
+    if (unRest.length) {
+      var c3 = el("div", "session");
+      c3.appendChild(el("h3", null, "Other unassigned"));
+      var o3 = el("ol", "talks");
+      unRest.forEach(function (t) { o3.appendChild(talkItem(t)); });
+      c3.appendChild(o3);
+      un.appendChild(c3);
+    }
+    if (!unplaced.length) {
+      un.appendChild(el("p", "empty", "All abstracts are placed in a session."));
+    }
+    app.appendChild(un);
+  }
+
+  grist.ready({ requiredAccess: "read table" });
+  grist.onRecords(function (recs) {
+    try {
+      records = (recs || []).map(toModel);
+      scheduleRender();
+    } catch (e) {
+      showError(e && e.message ? e.message : String(e));
+    }
+  });
+})();
+</script>
+</body>
+</html>
