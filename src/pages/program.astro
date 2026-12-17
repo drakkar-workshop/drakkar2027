@@ -149,6 +149,26 @@ const descriptionBlocks = (text: string) => {
                           )
                         )}
                       </div>
+                      {slot.kind === "talks" && slot.session && (
+                        <div class="mt-3 border-t border-slate-100 pt-3">
+                          <ol class="space-y-1.5">
+                            {talksFor(slot.session).map((talk) => (
+                              <li class="flex flex-wrap items-baseline gap-x-2 text-sm">
+                                <span class="w-9 shrink-0 font-mono text-xs font-bold text-ocean-500">
+                                  {talk.data.number}
+                                </span>
+                                <a
+                                  href={nav(`posters/${talk.id}`)}
+                                  class="font-semibold text-slate-800 transition hover:text-ocean-700 hover:underline"
+                                >
+                                  {talk.data.title}
+                                </a>
+                                <span class="text-slate-500">&mdash; {talk.data.presenter}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
                     </details>
                   )}
                   {keynote && (
@@ -158,26 +178,6 @@ const descriptionBlocks = (text: string) => {
                     >
                       Speaker details &rarr;
                     </a>
-                  )}
-                  {slot.kind === "talks" && slot.session && (
-                    <div class="mt-3 border-t border-slate-100 pt-3">
-                      <ol class="space-y-1.5">
-                        {talksFor(slot.session).map((talk) => (
-                          <li class="flex flex-wrap items-baseline gap-x-2 text-sm">
-                            <span class="w-9 shrink-0 font-mono text-xs font-bold text-ocean-500">
-                              {talk.data.number}
-                            </span>
-                            <a
-                              href={nav(`posters/${talk.id}`)}
-                              class="font-semibold text-slate-800 transition hover:text-ocean-700 hover:underline"
-                            >
-                              {talk.data.title}
-                            </a>
-                            <span class="text-slate-500">&mdash; {talk.data.presenter}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
                   )}
                 </div>
               </div>
