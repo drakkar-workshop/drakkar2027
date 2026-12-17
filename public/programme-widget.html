@@ -63,6 +63,7 @@
   .b-yellow { background: #fff2cc; color: #7f6000; }
   .b-red    { background: #f8cecc; color: #990000; }
   .b-remote { background: #e0f2fe; color: #075985; }
+  .b-posteronly { background: #dbeafe; color: #1e3a8a; }
   .b-other  { background: #e2e8f0; color: #334155; }
   .constraints {
     flex-basis: 100%; font-size: .77rem; color: #b45309; padding-left: 2.6em; margin-top: -2px;
@@ -236,6 +237,9 @@
     badges.appendChild(badge(statusKind(t.status), t.status));
     if (t.type.toLowerCase().indexOf("remote") >= 0) {
       badges.appendChild(el("span", "badge b-remote", "remote"));
+    }
+    if (t.type.toLowerCase().indexOf("poster only") >= 0) {
+      badges.appendChild(el("span", "badge b-posteronly", "poster only"));
     }
     li.appendChild(badges);
     if (t.constraints) {
