@@ -35,7 +35,8 @@
       "endTime": "12:50",
       "title": "Short talks IV",
       "kind": "talks",
-      "description": "A series of ~5-minute talks introducing the posters of the day, followed by questions & answers."
+      "session": 4,
+      "description": "A series of ~3-minute talks introducing the posters of the day, followed by questions & answers."
     },
     {
       "time": "12:50",
@@ -48,7 +49,8 @@
       "endTime": "14:50",
       "title": "Short talks V",
       "kind": "talks",
-      "description": "A series of ~5-minute talks introducing the posters of the day, followed by questions & answers."
+      "session": 5,
+      "description": "A series of ~3-minute talks introducing the posters of the day, followed by questions & answers."
     },
     {
       "time": "14:50",
@@ -68,7 +70,8 @@
       "endTime": "17:00",
       "title": "Short talks VI",
       "kind": "talks",
-      "description": "A series of ~5-minute talks introducing the posters of the day, followed by questions & answers."
+      "session": 6,
+      "description": "A series of ~3-minute talks introducing the posters of the day, followed by questions & answers."
     },
     {
       "time": "17:00",

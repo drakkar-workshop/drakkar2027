@@ -26,6 +26,7 @@ const program = defineCollection({
         ]),
         people: z.string().optional(),
         description: z.string().optional(),
+        session: z.number().optional(),
       })
     ),
   }),
@@ -53,7 +54,11 @@ const posters = defineCollection({
   schema: z.object({
     number: z.string(),
     day: z.number(),
+    session: z.number().optional(),
+    order: z.number().optional(),
+    remote: z.boolean().default(false),
     title: z.string(),
+    presenter: z.string(),
     authors: z.string(),
     affiliation: z.string(),
     pdf: z.string().optional(),
