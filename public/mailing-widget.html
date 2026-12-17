@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 DRAKKAR workshop — mailing lists</title>
+<!--
+  Grist custom widget: renders the Contacts table of the "programme-2027" doc
+  (grist.numerique.gouv.fr) as copy-paste-ready mailing lists.
+  Reads the table live via the Grist plugin API; contains no data itself.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #f3f7f9;
+    color: #1e293b;
+    line-height: 1.45;
+  }
+  header {
+    background: linear-gradient(135deg, #0b3a53 0%, #1178a0 100%);
+    color: #fff;
+    padding: 26px 30px;
+  }
+  header h1 { margin: 0; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.01em; }
+  header p { margin: 7px 0 0; font-size: .82rem; color: #cfe8f5; max-width: 70em; }
+  header p strong { color: #fff; }
+  main { max-width: 1150px; margin: 0 auto; padding: 22px 22px 70px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 16px 18px; box-shadow: 0 1px 2px rgba(15,23,42,.05);
+  }
+  .card h3 { margin: 0 0 2px; font-size: .95rem; color: #0b3a53; }
+  .card .count { font-size: 1.6rem; font-weight: 800; color: #1178a0; }
+  .card .sub { font-size: .75rem; color: #94a3b8; margin: 2px 0 10px; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font-size: .78rem; font-weight: 700; padding: 6px 12px; border-radius: 8px;
+    border: 1px solid #1178a0; cursor: pointer; transition: background .15s;
+  }
+  button.copy { background: #1178a0; color: #fff; }
+  button.copy:hover { background: #0b3a53; }
+  button.alt { background: #fff; color: #1178a0; }
+  button.alt:hover { background: #e0f2fe; }
+  button.ok { background: #d5e8d4; color: #1e4620; border-color: #1e4620; }
+  .searchrow { margin: 26px 0 10px; display: flex; align-items: center; gap: 10px; }
+  .searchrow input {
+    flex: 1; max-width: 340px; padding: 8px 12px; border: 1px solid #cbd5e1;
+    border-radius: 8px; font-size: .85rem;
+  }
+  .searchrow .hint { font-size: .75rem; color: #94a3b8; }
+  table.contacts {
+    width: 100%; border-collapse: collapse; background: #fff;
+    border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;
+  }
+  table.contacts th, table.contacts td {
+    text-align: left; padding: 7px 12px; font-size: .83rem;
+    border-top: 1px solid #f1f5f9; vertical-align: top;
+  }
+  table.contacts th {
+    background: #eff6f7; color: #0b3a53; font-size: .72rem;
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  .badge {
+    font-size: .64rem; font-weight: 700; padding: 1px 8px; border-radius: 999px;
+    margin-right: 4px; white-space: nowrap; display: inline-block;
+  }
+  .b-contributor { background: #d5e8d4; color: #1e4620; }
+  .b-keynote    { background: #fff2cc; color: #7f6000; }
+  .b-participant{ background: #dbeafe; color: #1e3a8a; }
+  .b-excluded   { background: #f1f5f9; color: #64748b; }
+  tr.muted td { color: #94a3b8; }
+  tr.muted .badge { opacity: .55; }
+  .empty { color: #94a3b8; font-style: italic; font-size: .9rem; padding: 14px; }
+  #error {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    background: #7f1d1d; color: #fecaca; padding: 10px 16px; font-size: .8rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
+  }
+  #error.show { display: block; }
+  #copier {
+    position: fixed; left: -9999px; top: 0;
+  }
+  .debug { margin-top: 42px; border-top: 1px dashed #cbd5e1; padding-top: 10px; font-size: .75rem; color: #64748b; }
+  .debug summary { cursor: pointer; user-select: none; }
+  .debug pre {
+    background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px;
+    overflow: auto; font-size: .68rem; max-height: 300px; margin: 10px 0 0;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>2027 DRAKKAR Ocean Modelling Workshop &mdash; mailing lists</h1>
+  <p>Rendered live from the <strong>Contacts</strong> table of this Grist document. Excluded rows
+     and rows without an email are shown greyed and are never copied. Flip the
+     <strong>Exclude</strong> toggle in the table to opt someone out.</p>
+</header>
+<main id="app"><p class="empty">Loading data from the Contacts table&hellip;</p></main>
+<textarea id="copier" aria-hidden="true"></textarea>
+<div id="error"></div>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  function showError(msg) {
+    var e = document.getElementById("error");
+    e.textContent = "Widget error: " + msg;
+    e.classList.add("show");
+  }
+  window.addEventListener("error", function (ev) { showError(ev.message || "unknown error"); });
+  window.addEventListener("unhandledrejection", function (ev) {
+    showError(String((ev.reason && ev.reason.message) || ev.reason || "unknown error"));
+  });
+
+  if (!window.grist) {
+    showError("This page is a Grist custom widget. Open it from the \u201cprogramme-2027\u201d Grist document (Add widget to page, Custom URL).");
+    return;
+  }
+
+  var nrm = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ""); };
+  function pick(row, key) {
+    if (row == null) return null;
+    if (key in row) return row[key];
+    if (row.fields && key in row.fields) return row.fields[key];
+    var want = nrm(key), cands = [];
+    if (typeof row === "object") {
+      Object.keys(row).forEach(function (k) { if (k !== "fields" && k !== "id") cands.push([k, row[k]]); });
+      if (row.fields) Object.keys(row.fields).forEach(function (k) { cands.push([k, row.fields[k]]); });
+    }
+    for (var i = 0; i < cands.length; i++) if (nrm(cands[i][0]) === want) return cands[i][1];
+    return null;
+  }
+  // ChoiceList cells may arrive as ["L", "a", "b"] or ["a", "b"] or a plain string
+  function rolesOf(v) {
+    if (v == null) return [];
+    if (typeof v === "string") return [v];
+    if (Array.isArray(v)) {
+      var out = [];
+      for (var i = 0; i < v.length; i++) {
+        if (typeof v[i] === "string" && v[i] !== "L") out.push(v[i]);
+      }
+      return out;
+    }
+    return [];
+  }
+  function toModel(r) {
+    var roles = rolesOf(pick(r, "Roles"));
+    var email = String(pick(r, "Email") || "").trim();
+    return {
+      name: String(pick(r, "Name") || ""),
+      email: email,
+      institution: String(pick(r, "Institution") || ""),
+      country: String(pick(r, "Country") || ""),
+      roles: roles,
+      exclude: pick(r, "Exclude") === true,
+    };
+  }
+
+  var contacts = null;
+  var rawRecords = null;
+  var search = "";
+  var timer = null;
+  function scheduleRender() { if (timer) clearTimeout(timer); timer = setTimeout(render, 50); }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function copyText(btn, text, label) {
+    var done = function () {
+      var old = btn.textContent;
+      btn.classList.add("ok");
+      btn.textContent = label;
+      setTimeout(function () { btn.classList.remove("ok"); btn.textContent = old; }, 1600);
+    };
+    var fallback = function () {
+      var t = document.getElementById("copier");
+      t.value = text;
+      t.focus(); t.select();
+      try { document.execCommand("copy"); done(); }
+      catch (e) { showError("Copy failed -- select the text manually: " + e); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
+  }
+
+  function emailsOnly(list) { return list.map(function (c) { return c.email; }).join(", "); }
+  function nameEmails(list) { return list.map(function (c) { return c.name + " <" + c.email + ">"; }).join(", "); }
+
+  function addCard(cards, title, list, sub) {
+    var card = el("div", "card");
+    card.appendChild(el("h3", null, title));
+    card.appendChild(el("div", "count", String(list.length)));
+    card.appendChild(el("div", "sub", sub));
+    var row = el("div", "btnrow");
+    var b1 = el("button", "copy", "Copy emails");
+    b1.addEventListener("click", function () { copyText(b1, emailsOnly(list), "Copied \u2713 " + list.length); });
+    var b2 = el("button", "alt", "Copy \u201cName <email>\u201d");
+    b2.addEventListener("click", function () { copyText(b2, nameEmails(list), "Copied \u2713 " + list.length); });
+    if (list.length) { row.appendChild(b1); row.appendChild(b2); }
+    else row.appendChild(el("span", "sub", "nothing to copy yet"));
+    card.appendChild(row);
+    cards.appendChild(card);
+  }
+
+  function render() {
+    if (!contacts) return;
+    var app = document.getElementById("app");
+    app.textContent = "";
+
+    var eligible = contacts.filter(function (c) { return c.email && !c.exclude; });
+    var byRole = function (role) { return eligible.filter(function (c) { return c.roles.indexOf(role) >= 0; }); };
+    var contributors = byRole("Contributor");
+    var keynotes = byRole("Keynote");
+    var participants = byRole("Participant");
+
+    var cards = el("div", "cards");
+    addCard(cards, "Contributors", contributors, "people who submitted an abstract (presenters)");
+    addCard(cards, "Keynote speakers", keynotes, "invited keynotes");
+    addCard(cards, "Participants", participants, "registered participants (imported after registration closes)");
+    addCard(cards, "All contacts", eligible, "union of all roles, excluding opted-out rows");
+    app.appendChild(cards);
+
+    var row = el("div", "searchrow");
+    var input = document.createElement("input");
+    input.type = "search"; input.placeholder = "Search name, email, institution\u2026";
+    input.value = search;
+    input.addEventListener("input", function () { search = input.value; scheduleRender(); });
+    row.appendChild(input);
+    row.appendChild(el("span", "hint", contacts.length + " contacts in the table"));
+    app.appendChild(row);
+
+    var q = search.trim().toLowerCase();
+    var shown = contacts.filter(function (c) {
+      if (!q) return true;
+      return (c.name + " " + c.email + " " + c.institution + " " + c.country).toLowerCase().indexOf(q) >= 0;
+    }).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+    var table = el("table", "contacts");
+    var thead = el("thead");
+    var htr = el("tr");
+    ["Name", "Email", "Institution", "Roles"].forEach(function (h) { htr.appendChild(el("th", null, h)); });
+    thead.appendChild(htr); table.appendChild(thead);
+    var tbody = el("tbody");
+    shown.forEach(function (c) {
+      var tr = el("tr", (c.exclude || !c.email) ? "muted" : null);
+      tr.appendChild(el("td", null, c.name));
+      tr.appendChild(el("td", null, c.email || "(no email)"));
+      tr.appendChild(el("td", null, c.institution));
+      var td = el("td");
+      c.roles.forEach(function (r) {
+        var cls = r === "Contributor" ? "b-contributor" : r === "Keynote" ? "b-keynote" :
+                  r === "Participant" ? "b-participant" : "b-excluded";
+        td.appendChild(el("span", "badge " + cls, r.toLowerCase()));
+      });
+      if (c.exclude) td.appendChild(el("span", "badge b-excluded", "excluded"));
+      if (!c.email) td.appendChild(el("span", "badge b-excluded", "no email"));
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    app.appendChild(table);
+    if (!shown.length) app.appendChild(el("p", "empty", "No contacts match the search."));
+
+    var dbg = el("details", "debug");
+    dbg.appendChild(el("summary", null, "Show raw data (debug)"));
+    var pre = el("pre");
+    pre.textContent = rawRecords && rawRecords.length
+      ? "first record keys: " + Object.keys(rawRecords[0] || {}).join(", ") +
+        "\n\nfirst 2 records as received:\n" + JSON.stringify(rawRecords.slice(0, 2), null, 2)
+      : "no records received yet";
+    dbg.appendChild(pre);
+    app.appendChild(dbg);
+  }
+
+  grist.ready({ requiredAccess: "read table" });
+  grist.onRecords(function (recs) {
+    try {
+      rawRecords = recs || [];
+      contacts = rawRecords.map(toModel);
+      scheduleRender();
+    } catch (e) {
+      showError(e && e.message ? e.message : String(e));
+    }
+  });
+})();
+</script>
+</body>
+</html>
