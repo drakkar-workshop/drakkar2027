@@ -87,8 +87,8 @@ const dayLabel =
             class="group flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-ocean-300 hover:shadow-sm"
           >
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">&larr; Previous</span>
-            <span class="mt-1 truncate font-semibold text-ocean-700 group-hover:underline">
-              {prev.data.number} &middot; {prev.data.title}
+            <span class="mt-1 min-w-0 truncate font-semibold text-ocean-700 group-hover:underline">
+              {prev.data.number} &middot; {prev.data.presenter}
             </span>
           </a>
         ) : (
@@ -102,8 +102,8 @@ const dayLabel =
             class="group flex min-w-0 flex-1 flex-col items-end rounded-2xl border border-slate-200 bg-white p-4 text-right transition hover:border-ocean-300 hover:shadow-sm"
           >
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Next &rarr;</span>
-            <span class="mt-1 truncate font-semibold text-ocean-700 group-hover:underline">
-              {next.data.number} &middot; {next.data.title}
+            <span class="mt-1 min-w-0 truncate font-semibold text-ocean-700 group-hover:underline">
+              {next.data.number} &middot; {next.data.presenter}
             </span>
           </a>
         ) : (
